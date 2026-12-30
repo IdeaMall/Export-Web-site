@@ -1,10 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { z } from 'zod';
+import { cli, run, withPayload } from './lark-base.mts';
 
 const SITEMAP = 'https://www.djblabel.com/sitemap-index.xml';
 const ORIGIN = 'https://www.djblabel.com';
@@ -19,7 +17,6 @@ const PAGE = z.object({
   has_more: z.boolean(),
 });
 const CREATED = z.object({ record_id_list: z.array(z.string()) });
-const ENVELOPE = z.object({ ok: z.boolean(), data: z.unknown().optional(), error: z.unknown().optional() });
 
 export function sourceUrl(value: string): string {
   const parsed = new URL(value);
@@ -39,29 +36,6 @@ export function parseSitemap(xml: string): { sitemaps: string[]; urls: string[] 
   }
   const entries = document.urlset.url;
   return { sitemaps: [], urls: entries ? (Array.isArray(entries) ? entries : [entries]).map(entry => sourceUrl(entry.loc)) : [] };
-}
-
-function run(command: string, args: string[]): string {
-  const result = spawnSync(command, args, { encoding: 'utf8', windowsHide: true });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(result.stderr.trim() || `Command failed: ${command}`);
-  return result.stdout;
-}
-
-function cli(args: string[]): unknown {
-  let command = 'lark-cli';
-  let commandArgs = ['base', ...args, '--as', 'user'];
-  if (process.platform === 'win32') {
-    const entry = (process.env.PATH ?? '').split(delimiter)
-      .map(directory => join(directory, 'node_modules', '@larksuite', 'cli', 'scripts', 'run.js'))
-      .find(candidate => existsSync(candidate));
-    if (!entry) throw new Error('The npm-installed lark-cli entry point was not found');
-    command = process.execPath;
-    commandArgs = [entry, ...commandArgs];
-  }
-  const envelope = ENVELOPE.parse(JSON.parse(run(command, commandArgs)));
-  if (!envelope.ok) throw new Error(JSON.stringify(envelope.error));
-  return envelope.data;
 }
 
 function readSitemaps(): Set<string> {
@@ -108,18 +82,12 @@ export function missingUrls(source: Set<string>, existing: Set<string>): string[
 export function writeBatch(
   base: string, table: string, field: string, urls: string[], call: typeof cli = cli,
 ): void {
-  const filename = `.sitemap-sync-${randomUUID()}.json`;
-  let created = false;
-  try {
-    writeFileSync(filename, JSON.stringify({ create_records: urls.map(url => ({ [field]: url })) }), { flag: 'wx', mode: 0o600 });
-    created = true;
+  withPayload({ create_records: urls.map(url => ({ [field]: url })) }, argument => {
     const result = CREATED.parse(call([
-      '+record-batch-create', '--base-token', base, '--table-id', table, '--json', `@${filename}`,
+      '+record-batch-create', '--base-token', base, '--table-id', table, '--json', argument,
     ]));
     if (result.record_id_list.length !== urls.length) throw new Error('Base did not confirm all records in the batch');
-  } finally {
-    if (created) unlinkSync(filename);
-  }
+  });
 }
 
 function main(): void {

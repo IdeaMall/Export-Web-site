@@ -13,11 +13,23 @@ node scripts/sync-sitemap.mts --base-token BASE_TOKEN --table-id TABLE_ID --fiel
 
 The field defaults to `文本`. The command adds missing URLs in batches and does
 not delete records when a URL disappears from the sitemap. Repeat runs do not
-add duplicate URLs. This is a page index only; it does not yet synchronize
-page content or media.
+add duplicate URLs.
+
+To synchronize titles, descriptions, canonical URLs, main image URLs and
+plain-text page content for the indexed pages, create text fields named
+`页面标题`, `页面描述`, `规范网址`, `主图网址` and `页面正文` in the same table,
+then run:
+
+```shell
+node scripts/sync-content.mts --base-token BASE_TOKEN --table-id TABLE_ID
+```
+
+Use `--only-missing` to resume an interrupted import, or `--limit 3` to process
+only three records. The command reports failed pages and exits with an error.
+Images, rich formatting and other source data are not yet imported.
 
 Run its tests with:
 
 ```shell
-node --test scripts/sync-sitemap.test.mts
+node --test scripts/sync-sitemap.test.mts scripts/sync-content.test.mts
 ```
