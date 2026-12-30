@@ -2,6 +2,14 @@
 
 The application is based on the Miaoda full-stack template.
 
+## Base connection diagnostics
+
+The authenticated preview-only endpoint `GET /api/base-diagnostics/connection`
+reports whether the platform Base data source is bound and connected. A
+reported connection reflects the SDK's current state, not a live connectivity
+test or verification of access to a particular table or its records. The
+endpoint is not available in the published runtime.
+
 ## Source sitemap index
 
 With Node.js 22.18 or newer, curl and an authenticated npm-installed `lark-cli`, sync the source site's sitemap

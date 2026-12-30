@@ -1,5 +1,10 @@
 /* 前后端共享的类型写在这里 */
 
+export interface BaseConnectionStatus {
+  bound: boolean;
+  connected: boolean;
+}
+
 // 固定取值（状态、类型等）在这里定义一次，前后端都从这里导入，不另写取值数组或守卫：
 // export const RECORD_TYPES = ['meeting', 'memo'] as const;
 // export type RecordType = (typeof RECORD_TYPES)[number];
